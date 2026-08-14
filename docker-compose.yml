@@ -1,0 +1,44 @@
+# Entorno de desarrollo reproducible.
+# Levanta PostgreSQL y Redis con un solo comando: docker compose up -d
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: matricula-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-matricula}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./backend/migrations:/docker-entrypoint-initdb.d/migrations:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  db_test:
+    image: postgres:16-alpine
+    container_name: matricula-db-test
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: matricula_test
+    ports:
+      - "5433:5432"
+    tmpfs:
+      - /var/lib/postgresql/data      # base efimera: cada corrida parte limpia
+
+  cache:
+    image: redis:7-alpine
+    container_name: matricula-cache
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+
+volumes:
+  pgdata:

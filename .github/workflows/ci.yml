@@ -1,0 +1,82 @@
+name: Integracion Continua
+
+# Pipeline descrito en la seccion de Estrategia de Integracion del documento:
+# compila, ejecuta las pruebas y produce un artefacto desplegable en cada cambio.
+# Se ejecuta antes de fusionar cualquier rama hacia develop o main.
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+jobs:
+  backend:
+    name: Backend - pruebas
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: matricula_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s
+          --health-timeout 5s --health-retries 10
+
+    env:
+      NODE_ENV: test
+      DATABASE_URL_TEST: postgresql://postgres:postgres@localhost:5432/matricula_test
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/matricula_test
+      JWT_SECRET: secreto-solo-para-integracion-continua
+      JWT_EXPIRES_IN: 8h
+      CORS_ORIGIN: http://localhost:5173
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Instalar dependencias
+        working-directory: backend
+        run: npm ci
+
+      - name: Aplicar migraciones
+        working-directory: backend
+        run: node src/scripts/migrate.js
+
+      - name: Pruebas unitarias, de integracion y de API
+        working-directory: backend
+        run: npm test
+
+  frontend:
+    name: Frontend - compilacion
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Instalar dependencias
+        working-directory: frontend
+        run: npm ci
+
+      - name: Compilar el SPA
+        working-directory: frontend
+        run: npm run build
+
+      - name: Publicar artefacto desplegable
+        uses: actions/upload-artifact@v4
+        with:
+          name: spa-dist
+          path: frontend/dist
+          retention-days: 7

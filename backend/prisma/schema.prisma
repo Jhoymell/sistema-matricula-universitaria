@@ -1,0 +1,160 @@
+// Esquema de persistencia del Sistema de Matricula Universitaria.
+// Corresponde uno a uno con el diagrama de clases (Figura 2) del documento.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Rol {
+  ESTUDIANTE
+  DOCENTE
+  COORDINADOR
+}
+
+enum EstadoMatricula {
+  MATRICULADO
+  RETIRADO
+  APROBADO
+  REPROBADO
+}
+
+enum DiaSemana {
+  LUNES
+  MARTES
+  MIERCOLES
+  JUEVES
+  VIERNES
+  SABADO
+}
+
+/// Clase base del diagrama de clases. La herencia Usuario -> Estudiante/Docente/
+/// Coordinador se materializa como tabla unica con discriminador `rol` (single-table
+/// inheritance) mas los atributos especificos de cada subtipo, que son opcionales.
+model Usuario {
+  id                 Int       @id @default(autoincrement())
+  nombreCompleto     String
+  correoInstitucional String   @unique
+  passwordHash       String
+  rol                Rol
+  activo             Boolean   @default(true)
+
+  // atributos de Estudiante
+  carne              String?   @unique
+  creditosAprobados  Int       @default(0)
+  carreraId          Int?
+  carrera            Carrera?  @relation(fields: [carreraId], references: [id])
+
+  // atributos de Docente
+  codigoDocente      String?   @unique
+  especialidad       String?
+
+  // atributos de CoordinadorAcademico
+  departamento       String?
+
+  // recuperacion de contrasena
+  tokenRecuperacion  String?
+  tokenExpiraEn      DateTime?
+
+  matriculas         Matricula[]
+  seccionesImpartidas Seccion[] @relation("DocenteSeccion")
+  auditorias         Auditoria[]
+
+  creadoEn           DateTime  @default(now())
+
+  @@index([rol])
+}
+
+model Carrera {
+  id            Int      @id @default(autoincrement())
+  codigo        String   @unique
+  nombre        String
+  totalCreditos Int
+  estudiantes   Usuario[]
+  cursos        Curso[]
+}
+
+model Curso {
+  id                Int      @id @default(autoincrement())
+  codigo            String   @unique
+  nombre            String
+  creditos          Int
+  cupoMaximoDefecto Int      @default(30)
+  carreraId         Int
+  carrera           Carrera  @relation(fields: [carreraId], references: [id])
+
+  // autoasociacion de prerrequisitos (0..* -- 0..*)
+  prerrequisitos    Curso[]  @relation("Prerrequisitos")
+  esPrerrequisitoDe Curso[]  @relation("Prerrequisitos")
+
+  secciones         Seccion[]
+}
+
+model Cuatrimestre {
+  id              Int      @id @default(autoincrement())
+  codigo          String   @unique
+  anio            Int
+  fechaInicio     DateTime
+  fechaFin        DateTime
+  inicioMatricula DateTime
+  finMatricula    DateTime
+  activo          Boolean  @default(false)
+  secciones       Seccion[]
+}
+
+model Seccion {
+  id             Int          @id @default(autoincrement())
+  numero         String
+  aula           String
+  cupoMaximo     Int
+  cupoDisponible Int
+  cursoId        Int
+  curso          Curso        @relation(fields: [cursoId], references: [id])
+  docenteId      Int?
+  docente        Usuario?     @relation("DocenteSeccion", fields: [docenteId], references: [id])
+  cuatrimestreId Int
+  cuatrimestre   Cuatrimestre @relation(fields: [cuatrimestreId], references: [id])
+  horarios       Horario[]
+  matriculas     Matricula[]
+
+  @@unique([cursoId, numero, cuatrimestreId])
+}
+
+model Horario {
+  id         Int       @id @default(autoincrement())
+  dia        DiaSemana
+  horaInicio String    // HH:mm en formato de 24 horas
+  horaFin    String
+  seccionId  Int
+  seccion    Seccion   @relation(fields: [seccionId], references: [id], onDelete: Cascade)
+}
+
+/// Clase de asociacion entre Estudiante y Seccion: preserva el historial academico.
+model Matricula {
+  id               Int             @id @default(autoincrement())
+  estudianteId     Int
+  estudiante       Usuario         @relation(fields: [estudianteId], references: [id])
+  seccionId        Int
+  seccion          Seccion         @relation(fields: [seccionId], references: [id])
+  fechaInscripcion DateTime        @default(now())
+  estado           EstadoMatricula @default(MATRICULADO)
+  notaFinal        Float?
+
+  @@unique([estudianteId, seccionId])
+  @@index([estudianteId])
+}
+
+/// Registro de auditoria exigido por el modulo de reportes (RF-5.2).
+model Auditoria {
+  id        Int      @id @default(autoincrement())
+  usuarioId Int?
+  usuario   Usuario? @relation(fields: [usuarioId], references: [id])
+  accion    String
+  entidad   String
+  detalle   String?
+  creadoEn  DateTime @default(now())
+}
