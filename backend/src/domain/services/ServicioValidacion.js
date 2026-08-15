@@ -55,3 +55,10 @@ export class ServicioValidacion {
     return { valido: motivos.length === 0, motivos };
   }
 }
+
+/**
+ * Instancia compartida. ServicioMatricula la reutiliza por omision, de modo que
+ * el panel de demostracion observa exactamente el mismo conjunto de reglas que
+ * se aplica en el flujo real de matricula.
+ */
+export const servicioValidacion = new ServicioValidacion();

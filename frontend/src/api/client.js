@@ -79,6 +79,54 @@ export const api = {
   reporteRendimiento: () => peticion('/reportes/rendimiento'),
   auditoria: () => peticion('/reportes/auditoria'),
 
+  // ---------------------------------------------------------- panel de demostración
+  demoEstado: () => peticion('/demo/estado'),
+  demoReiniciar: () => peticion('/demo/reiniciar', { metodo: 'POST' }),
+  demoPreparar: () => peticion('/demo/concurrencia/preparar'),
+  demoEstudiantes: () => peticion('/demo/estudiantes'),
+  demoStrategy: () => peticion('/demo/patrones/strategy'),
+  demoEvaluarReglas: (estudianteId, seccionId) =>
+    peticion('/demo/patrones/strategy/evaluar', { metodo: 'POST', cuerpo: { estudianteId, seccionId } }),
+  demoObserver: () => peticion('/demo/patrones/observer'),
+  demoRepository: () => peticion('/demo/patrones/repository'),
+  demoFactory: (rol, datos) => peticion('/demo/patrones/factory', { metodo: 'POST', cuerpo: { rol, datos } }),
+
+  /**
+   * Dispara DOS peticiones HTTP reales y simultáneas de matrícula, una por cada
+   * estudiante, sobre la misma sección. Es el corazón de la demostración de
+   * concurrencia: no se simula nada, compiten dos solicitudes independientes.
+   */
+  demoConcurrencia: async (seccionId, competidores) => {
+    // 1. Un token por cada estudiante (secuencial: aún no es la parte concurrente)
+    const sesiones = [];
+    for (const c of competidores) {
+      const r = await peticion('/auth/login', {
+        metodo: 'POST', cuerpo: { correoInstitucional: c.correo, password: c.password },
+      });
+      sesiones.push({ ...c, token: r.token, nombre: r.usuario.nombreCompleto });
+    }
+
+    // 2. Las dos peticiones salen SIN await intermedio: compiten por la misma fila
+    const t0 = performance.now();
+    const disparar = async (s) => {
+      const inicio = performance.now();
+      const resp = await fetch(`${BASE}/matriculas`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s.token}` },
+        body: JSON.stringify({ seccionId }),
+      });
+      const cuerpo = await resp.json();
+      return {
+        etiqueta: s.etiqueta, estudiante: s.nombre,
+        estado: resp.status, ok: resp.ok, cuerpo,
+        enviadoEnMs: Number((inicio - t0).toFixed(1)),
+        respondidoEnMs: Number((performance.now() - t0).toFixed(1)),
+      };
+    };
+
+    return Promise.all(sesiones.map(disparar));
+  },
+
   descargarReporte: async () => {
     const r = await fetch(`${BASE}/mi-reporte.pdf`, { headers: { Authorization: `Bearer ${token()}` } });
     if (!r.ok) throw new ErrorApi('No fue posible generar el reporte', 'PDF', r.status);

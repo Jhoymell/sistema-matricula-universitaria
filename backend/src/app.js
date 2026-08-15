@@ -5,6 +5,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import rutas from './presentation/routes/index.js';
+import rutasDemo from './presentation/routes/demostracion.js';
 import { gestorExcepciones, rutaNoEncontrada } from './presentation/middleware/gestorExcepciones.js';
 import { env } from './config/env.js';
 
@@ -22,6 +23,10 @@ export function crearApp() {
   app.disable('x-powered-by');
 
   app.use('/api', rutas);
+
+  // Instrumentacion de demostracion: hace observable el funcionamiento interno
+  // de la arquitectura desde la interfaz. Nunca se monta en produccion.
+  if (!env.esProduccion) app.use('/api/demo', rutasDemo);
 
   // Despliegue de servicio unico: sirve el build del SPA desde el propio backend.
   // En la topologia de produccion descrita en el diagrama de despliegue esta

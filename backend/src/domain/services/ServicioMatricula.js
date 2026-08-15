@@ -1,6 +1,6 @@
 import { sequelize } from '../../config/database.js';
 import { repositorios } from '../../data/repositories/index.js';
-import { ServicioValidacion } from './ServicioValidacion.js';
+import { ServicioValidacion, servicioValidacion } from './ServicioValidacion.js';
 import { eventBus, EVENTOS } from '../events/EventBus.js';
 import { ESTADOS_MATRICULA } from '../../data/models/index.js';
 import {
@@ -20,7 +20,7 @@ import {
  * Corresponde al flujo modelado en el diagrama de secuencia (Figura 4).
  */
 export class ServicioMatricula {
-  constructor(repos = repositorios, validacion = new ServicioValidacion(), bus = eventBus) {
+  constructor(repos = repositorios, validacion = servicioValidacion, bus = eventBus) {
     this.repos = repos;
     this.validacion = validacion;
     this.bus = bus;

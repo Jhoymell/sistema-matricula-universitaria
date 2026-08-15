@@ -6,15 +6,18 @@ const MENU = {
     ['/oferta', 'Oferta Académica'],
     ['/mi-matricula', 'Mi Matrícula'],
     ['/historial', 'Historial'],
+    ['/demo', 'Panel de Demostración'],
   ],
   DOCENTE: [
     ['/mis-secciones', 'Mis Secciones'],
+    ['/demo', 'Panel de Demostración'],
   ],
   COORDINADOR: [
     ['/coordinacion/cursos', 'Cursos'],
     ['/coordinacion/secciones', 'Secciones y Horarios'],
     ['/coordinacion/usuarios', 'Usuarios'],
     ['/coordinacion/reportes', 'Reportes'],
+    ['/demo', 'Panel de Demostración'],
   ],
 };
 
